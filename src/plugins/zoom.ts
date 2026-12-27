@@ -51,6 +51,7 @@ export type ZoomPluginOptions = {
   exponentialZooming?: boolean
   /**
    * Number of steps required to zoom from the initial zoom level to `maxZoom`.
+   * When the waveform starts at the maximum zoom or past it, the steps are counted from fit-to-width instead.
    *
    * @default 20
    */
@@ -165,7 +166,10 @@ const ZoomPlugin = definePlugin<ZoomPluginOptions, ZoomPluginEvents, object>('Zo
     accumulatedDelta += -e.deltaY
 
     if (startZoom === 0 && opts.exponentialZooming) {
-      setStartZoom(ctx.wavesurfer.getWrapper().clientWidth / duration)
+      const drawnZoom = ctx.wavesurfer.getWrapper().clientWidth / duration
+      // From the maximum or past it there are no steps up to the maximum: count them from fit-to-width
+      // instead, where zooming out ends. Otherwise every step would keep the zoom or go the wrong way.
+      setStartZoom(drawnZoom < getMaxZoom(drawnZoom) ? drawnZoom : container.clientWidth / duration)
     }
 
     // ...and only scroll once we've hit our threshold

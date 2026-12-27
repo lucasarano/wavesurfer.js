@@ -225,6 +225,65 @@ describe('ZoomPlugin', () => {
     expect(wavesurfer.zoom).toHaveBeenLastCalledWith(150)
   })
 
+  // 10 s of audio in a 100px container: fit-to-width is 10 px/s, and the maximum is 100 px/s
+  const setUpExponentialWheel = (minPxPerSec: number, options: { maxZoom?: number }) => {
+    const { container, wrapper } = createDom(100)
+    const { duration, wavesurfer } = createWaveSurfer(container, wrapper, 10)
+    wavesurfer.options.minPxPerSec = minPxPerSec
+    const getDrawnWidth = () => Math.max(container.clientWidth, wavesurfer.options.minPxPerSec * duration.value)
+    Object.defineProperty(wrapper, 'clientWidth', { configurable: true, get: getDrawnWidth })
+    Object.defineProperty(wrapper, 'scrollWidth', { configurable: true, get: getDrawnWidth })
+    wavesurfer.zoom.mockImplementation((pxPerSec: number) => {
+      wavesurfer.options.minPxPerSec = pxPerSec
+    })
+    const wheel = (deltaY: number) => {
+      container.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaX: 0 }))
+      return wavesurfer.zoom.mock.calls.at(-1)![0]
+    }
+
+    ZoomPlugin.create({ deltaThreshold: 0, exponentialZooming: true, iterations: 3, ...options })._init(
+      wavesurfer as any,
+    )
+    return { duration, wavesurfer, wheel }
+  }
+
+  // E.g. the Zoom plugin example (minPxPerSec: 100, maxZoom: 100) with exponentialZooming turned on
+  test.each([
+    ['at maxZoom', 100, { maxZoom: 100 }],
+    ['past maxZoom', 200, { maxZoom: 100 }],
+    ['past the container width, without maxZoom', 150, {}],
+  ])('zooms out and back in with exponentialZooming when the waveform starts %s', (_name, minPxPerSec, options) => {
+    const { wavesurfer, wheel } = setUpExponentialWheel(minPxPerSec, options)
+
+    // The two steps from fit-to-width to the maximum are sqrt(100 / 10) apart
+    const step = Math.sqrt(10)
+    expect(wheel(20)).toBeCloseTo(minPxPerSec / step)
+    for (let i = 0; i < 3; i++) wheel(20)
+    expect(wavesurfer.options.minPxPerSec).toBeCloseTo(10)
+
+    expect(wheel(-20)).toBeCloseTo(10 * step)
+    expect(wheel(-20)).toBeCloseTo(100)
+    expect(wheel(-20)).toBeCloseTo(100)
+  })
+
+  test('zooms out with exponentialZooming after zooming in to the maximum and loading another audio', () => {
+    const { duration, wavesurfer, wheel } = setUpExponentialWheel(10, {})
+    wheel(-20)
+    expect(wheel(-20)).toBeCloseTo(100)
+
+    // The next audio keeps the zoom of 100 px/s. It is 20 s long, so fit-to-width is 5 px/s.
+    wavesurfer.emit('load', 'next.mp3')
+    duration.set(20)
+    wavesurfer.emit('ready', 20)
+
+    // The two steps from fit-to-width to the maximum are sqrt(100 / 5) apart
+    const step = Math.sqrt(20)
+    expect(wheel(20)).toBeCloseTo(100 / step)
+    expect(wheel(20)).toBeCloseTo(5)
+    expect(wheel(-20)).toBeCloseTo(5 * step)
+    expect(wheel(-20)).toBeCloseTo(100)
+  })
+
   test('lets the page scroll (no preventDefault, no zoom) before the audio is decoded', () => {
     const { container, wrapper } = createDom()
     const { wavesurfer } = createWaveSurfer(container, wrapper, 0)
