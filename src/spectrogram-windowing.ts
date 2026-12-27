@@ -94,9 +94,9 @@ const PROGRESSIVE_SEGMENT_SECONDS = 30
 const PROGRESSIVE_CALL_MAX_SPAN_SECONDS = 35
 // Viewport-driven (non-fill-container) segments target this pixel width.
 const VIEWPORT_SEGMENT_PIXEL_WIDTH = 15000
-// Short audio (<= this many seconds, and no wider than the container) is drawn at the
-// container's scale, and not chopped into fixed-width windowed segments: a request for the whole
-// of it is one segment, filling the container.
+// Short audio (<= this many seconds, and no wider than the container) is not chopped into
+// fixed-width windowed segments: a request for the whole of it is one segment, filling the
+// container. Where segments are placed does not depend on this (see getDrawnPixelsPerSecond).
 const FILL_CONTAINER_MAX_DURATION_SECONDS = 60
 const PROGRESSIVE_LOADING_START_DELAY_MS = 1000
 const PROGRESSIVE_LOADING_STEP_DELAY_MS = 2000
@@ -232,6 +232,17 @@ export class SegmentManager {
     return (visibleStartTime + visibleEndTime) / 2
   }
 
+  /**
+   * Pixels per second the waveform is drawn at, which is where a segment's time range lies on it:
+   * the zoom, or the container's scale where a recording narrower than the container is stretched
+   * across it.
+   */
+  private getDrawnPixelsPerSecond(pixelsPerSec: number): number {
+    const duration = this.deps.getBufferDuration()
+    const width = this.deps.getWidth()
+    return duration && duration * pixelsPerSec <= width ? width / duration : pixelsPerSec
+  }
+
   /** Generate (and render) segments covering any part of [startTime, endTime) not already loaded. */
   async generateSegments(startTime: number, endTime: number): Promise<void> {
     const totalAudioDuration = this.deps.getBufferDuration()
@@ -262,14 +273,12 @@ export class SegmentManager {
       segmentDuration = VIEWPORT_SEGMENT_PIXEL_WIDTH / pixelsPerSec
     }
 
-    // Where a segment goes is where its own time range lies on the waveform. Filling the
-    // container, the recording is drawn across the container's width (stretched to it, where it
-    // is narrower), so that is the scale. A segment is not always the whole recording even then:
-    // the container is as wide as the recording whenever it scrolls, so a recording of a minute
-    // or less that scrolls also fills it, and its segments are the parts in view. Drawing each
-    // across the whole container stretched a few seconds over all of it, every such segment on
-    // top of the one before.
-    const drawnPxPerSec = shouldFillContainer ? containerWidth / totalAudioDuration : pixelsPerSec
+    // Where a segment goes is where its own time range lies on the waveform. Even when the
+    // recording fills the container, a segment is not always the whole of it: the container is as
+    // wide as the recording whenever it scrolls, so a recording of a minute or less that scrolls
+    // also fills it, and its segments are the parts in view. Drawing each across the whole
+    // container stretched a few seconds over all of it, every such segment on top of the one before.
+    const drawnPxPerSec = this.getDrawnPixelsPerSecond(pixelsPerSec)
 
     // Check coverage first to avoid duplicate work
     const uncoveredRanges = this.findUncoveredTimeRanges(startTime, endTime)
@@ -425,11 +434,12 @@ export class SegmentManager {
     }
   }
 
-  /** Re-position (and, on a large enough zoom change, schedule a re-render of) segments after a zoom change. */
+  /** Re-position (and, on a large enough zoom change, schedule a re-render of) segments after a zoom or a resize. */
   updateSegmentPositions(oldPxPerSec: number, newPxPerSec: number): boolean {
+    const drawnPxPerSec = this.getDrawnPixelsPerSecond(newPxPerSec)
     for (const segment of this.segments.values()) {
-      segment.startPixel = segment.startTime * newPxPerSec
-      segment.endPixel = segment.endTime * newPxPerSec
+      segment.startPixel = segment.startTime * drawnPxPerSec
+      segment.endPixel = segment.endTime * drawnPxPerSec
       if (segment.canvas) {
         const segmentWidth = segment.endPixel - segment.startPixel
         segment.canvas.style.left = `${segment.startPixel}px`

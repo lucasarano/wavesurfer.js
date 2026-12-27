@@ -1058,4 +1058,45 @@ describe('SegmentManager with a short recording that scrolls', () => {
 
     expect(inOrder(manager).map((s) => [s.startTime, s.endTime, s.startPixel, s.endPixel])).toEqual([[0, 5, 0, 1000]])
   })
+
+  it('keeps a recording stretched across the container across it after a zoom or a resize', async () => {
+    const layout = { width: 1000, pxPerSec: 100 }
+    const manager = new SegmentManager(
+      makeDeps({
+        getWidth: () => layout.width,
+        getPixelsPerSecond: () => layout.pxPerSec,
+        getBufferDuration: () => 5,
+        renderSegment: async (segment) => {
+          segment.canvas = makeCanvas()
+        },
+      }),
+    )
+    await manager.renderVisibleWindow()
+    const [segment] = manager.segments.values()
+    const placed = () => [segment.startPixel, segment.endPixel, segment.canvas?.style.width]
+
+    // 5 s at 150 px/s is 750 px, still stretched across the 1000 px container
+    layout.pxPerSec = 150
+    manager.updateSegmentPositions(100, 150)
+    expect(placed()).toEqual([0, 1000, '1000px'])
+
+    // The container gets wider at the same zoom
+    layout.width = 1200
+    manager.updateSegmentPositions(150, 150)
+    expect(placed()).toEqual([0, 1200, '1200px'])
+
+    // At 400 px/s it is 2000 px, wider than the container, which scrolls
+    layout.pxPerSec = 400
+    layout.width = 2000
+    manager.updateSegmentPositions(150, 400)
+    expect(placed()).toEqual([0, 2000, '2000px'])
+  })
+
+  it('places a recording of more than a minute across the container it is stretched across', async () => {
+    // 80 s at 10 px/s is 800 px, stretched across a 1000 px container
+    const manager = new SegmentManager(makeDeps({ getPixelsPerSecond: () => 10, getBufferDuration: () => 80 }))
+    await manager.renderVisibleWindow()
+
+    expect(inOrder(manager).map((s) => [s.startTime, s.endTime, s.startPixel, s.endPixel])).toEqual([[0, 80, 0, 1000]])
+  })
 })

@@ -58,8 +58,9 @@ export function createSpectrogramWindowedRenderer(deps: SpectrogramWindowedRende
     const newPxPerSec = deps.getWindowedPixelsPerSecond()
     lastWindowedPxPerSec = newPxPerSec
 
-    // Only update canvas positions if zoom changed, keeping cached frequency data.
-    if (oldPxPerSec !== newPxPerSec && deps.segmentManager && deps.segmentManager.segments.size > 0) {
+    // Update canvas positions, keeping cached frequency data. Also at the same zoom: a resize moves
+    // the segments of a recording that is stretched across the container.
+    if (deps.segmentManager && deps.segmentManager.segments.size > 0) {
       const shouldRefreshQuality = deps.segmentManager.updateSegmentPositions(oldPxPerSec, newPxPerSec)
       if (shouldRefreshQuality) scheduleQualityUpdate()
     }

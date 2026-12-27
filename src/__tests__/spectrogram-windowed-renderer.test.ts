@@ -125,7 +125,7 @@ describe('createSpectrogramWindowedRenderer', () => {
     expect(env.emitReady).toHaveBeenCalledTimes(1)
   })
 
-  it('updates segment positions and schedules quality refresh only when zoom changed with segments', () => {
+  it('updates segment positions on every redraw with segments, and schedules a quality refresh when asked', () => {
     const env = setupWindowedRenderer({ pxPerSec: 100 })
     const segments = env.segmentManager!.segments as unknown as Map<string, unknown>
 
@@ -134,10 +134,11 @@ describe('createSpectrogramWindowedRenderer', () => {
     expect(env.segmentManager!.updateSegmentPositions).not.toHaveBeenCalled()
     expect(env.timers.map((t) => t.ms)).toEqual([16])
 
-    // Same pxPerSec with segments -> skips updateSegmentPositions
+    // Same pxPerSec with segments, e.g. a resize -> still updates them: a recording stretched
+    // across the container is stretched across its new width
     segments.set('0', {})
     env.renderer.handleWindowedRedraw()
-    expect(env.segmentManager!.updateSegmentPositions).not.toHaveBeenCalled()
+    expect(env.segmentManager!.updateSegmentPositions).toHaveBeenCalledWith(100, 100)
     expect(env.timers.map((t) => t.ms)).toEqual([16, 16])
 
     // Zoom changed, updateSegmentPositions returns false -> no 500ms timer
