@@ -1401,11 +1401,13 @@ const RegionsPlugin = definePlugin<RegionsPluginOptions | Record<string, never>,
         } else if (drag.type === 'move' && drag.deltaX !== undefined) {
           // On drag move
           if (region) {
+            // The wrapper moves while the container scrolls, so use the live pointer position
+            const x = drag.clientX === undefined ? drag.x : drag.clientX - wrapper.getBoundingClientRect().left
             // Update the end position of the region
             // If we're dragging to the left, we need to update the start instead
-            region._onUpdate(drag.deltaX, drag.x > startX ? 'end' : 'start', startTime)
+            region._onUpdate(drag.deltaX, x > startX ? 'end' : 'start', startTime)
             // Auto-scroll toward the edge being dragged
-            adjustScroll(region, drag.x > startX ? 'right' : 'left')
+            adjustScroll(region, x > startX ? 'right' : 'left')
           }
         } else if (drag.type === 'end') {
           // On drag end

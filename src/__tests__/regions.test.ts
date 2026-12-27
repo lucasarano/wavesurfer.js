@@ -1421,6 +1421,44 @@ describe('Auto-scroll while dragging, resizing, or creating a region', () => {
     wavesurfer.emit('scroll', 0, 0, 30, 130)
     expect(created[0].end).toBeCloseTo(end)
   })
+
+  // 10 seconds over 1000px, so 100px per second. A new region starts 5px long, and that stays on its end.
+  test.each([
+    // Pressed at 0.5s and dragged right, the container scrolls 200px right, the pointer goes back to 2.4s
+    { direction: 'right', scroll: [0, 200], clientX: [50, 80, 40], expected: [0.5, 2.45] },
+    // Pressed at 5.5s and dragged left, the container scrolls 200px left, the pointer goes back to 3.6s
+    { direction: 'left', scroll: [500, 300], clientX: [50, 20, 60], expected: [3.6, 5.55] },
+  ])(
+    'drag-creation to the $direction keeps moving the same edge when the pointer goes back after a scroll',
+    ({ scroll, clientX, expected }) => {
+      const { wavesurfer, plugin, wrapper, regionsContainer } = setup()
+      const scrollTo = (scrollLeft: number) => {
+        wavesurfer.getScroll.mockReturnValue(scrollLeft)
+        mockRect(wrapper, { left: -scrollLeft, top: 0, width: 1000, height: 100 })
+        mockRect(regionsContainer, { left: -scrollLeft, top: 0, width: 1000, height: 100 })
+      }
+      scrollTo(scroll[0])
+      const created: Array<{ start: number; end: number }> = []
+      plugin.on('region-created', (region) => created.push(region))
+
+      plugin.enableDragSelection({})
+
+      wrapper.dispatchEvent(new MouseEvent('pointerdown', { clientX: clientX[0], clientY: 10, bubbles: true }))
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: clientX[1], clientY: 10 }))
+
+      // The scroll moves the edge that is being dragged by 2s
+      scrollTo(scroll[1])
+      wavesurfer.emit('scroll', scroll[1] / 100, scroll[1] / 100 + 1, scroll[1], scroll[1] + 100)
+
+      // The pointer goes back, but stays on the same side of where the drag started
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: clientX[2], clientY: 10 }))
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX: clientX[2], clientY: 10 }))
+
+      expect(created).toHaveLength(1)
+      expect(created[0].start).toBeCloseTo(expected[0])
+      expect(created[0].end).toBeCloseTo(expected[1])
+    },
+  )
 })
 
 describe('Label stacking and the regions in the DOM', () => {
