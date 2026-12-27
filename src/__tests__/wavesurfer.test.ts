@@ -674,6 +674,30 @@ describe('WaveSurfer public methods', () => {
     ws.destroy()
   })
 
+  test('reflects the minPxPerSec option in state.zoom', async () => {
+    const ws = createWs({ peaks: [[0, 0.5, 1]], duration: 1, minPxPerSec: 100 })
+    const zoom = ws.getState().zoom
+    expect(zoom.value).toBe(100)
+
+    ws.setOptions({ minPxPerSec: 50 })
+    expect(zoom.value).toBe(50)
+
+    // The real renderer shares the options object and sets minPxPerSec in zoom(),
+    // so setting other options afterwards keeps the zoom
+    await new Promise((resolve) => ws.once('ready', resolve))
+    getRenderer().zoom.mockImplementation((minPxPerSec: number) => {
+      ws.options.minPxPerSec = minPxPerSec
+    })
+    ws.zoom(80)
+    ws.setOptions({ height: 64 })
+    expect(zoom.value).toBe(80)
+
+    // The renderer reads an unset minPxPerSec as 0
+    ws.setOptions({ minPxPerSec: undefined })
+    expect(zoom.value).toBe(0)
+    ws.destroy()
+  })
+
   test('wires the renderer scroll signals into state.scrollPosition', () => {
     const ws = createWs()
     const renderer = getRenderer()

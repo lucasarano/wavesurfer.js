@@ -265,6 +265,8 @@ class WaveSurfer extends EventEmitter<WaveSurferEvents> {
     })
     this.wavesurferState = state
     this.wavesurferActions = actions
+    // zoom() sets minPxPerSec, so the zoom in the state is that option (see setOptions)
+    actions.setZoom(this.options.minPxPerSec || 0)
     // destroy() is terminal, so the state's computed graph is released with
     // everything else owned by this.scope.
     this.scope.add(dispose)
@@ -591,6 +593,8 @@ class WaveSurfer extends EventEmitter<WaveSurferEvents> {
     // Turning dragToSeek off drops a drag in progress, so there is no drag end to seek on
     if (!this.options.dragToSeek) this.isDragSeekPending = false
     this.renderer.setOptions(this.options)
+    // The zoom in the state follows minPxPerSec, which the renderer reads as 0 when it is unset
+    this.wavesurferActions.setZoom(this.options.minPxPerSec || 0)
     // The current time is at another position in a waveform with a new duration
     if (options.duration && this.decodedData) {
       this.updateProgress(Math.min(this.getCurrentTime(), this.getDuration()))
