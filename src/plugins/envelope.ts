@@ -65,6 +65,8 @@ class Polyline {
   // destroy() disposes this once instead of draining two separate mechanisms.
   private scope = new Scope()
   private cancelPressTimer?: () => void
+  // Set up in a hidden container: browsers don't draw an SVG with an empty viewBox
+  public readonly isEmpty: boolean
 
   constructor(
     options: Options,
@@ -75,6 +77,7 @@ class Polyline {
 
     const width = wrapper.clientWidth
     const height = wrapper.clientHeight
+    this.isEmpty = !width || !height
 
     // SVG element
     const svg = createElement(
@@ -542,6 +545,14 @@ const EnvelopePlugin = definePlugin<EnvelopePluginOptions, EnvelopePluginEvents,
       ctx.wavesurfer.on('redraw', () => {
         // setOptions({ duration }) redraws the waveform without a 'decode' event
         const duration = ctx.wavesurfer.getDuration()
+        // A polyline set up in a hidden container has no size: build it again once the container is shown
+        const wrapper = ctx.wavesurfer.getWrapper()
+        if (polyline?.isEmpty && duration && wrapper.clientWidth && wrapper.clientHeight) {
+          lastDuration = duration
+          initPolyline()
+          points.forEach((point) => addPolyPoint(point, duration))
+          return
+        }
         if (duration && duration !== lastDuration) {
           lastDuration = duration
           polyline?.setDuration(duration)

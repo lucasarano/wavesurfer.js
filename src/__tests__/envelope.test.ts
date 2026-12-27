@@ -1,7 +1,7 @@
 import EnvelopePlugin from '../plugins/envelope.js'
 import { createEmitter } from './helpers/create-emitter.js'
 import { installMatchMediaStub } from './helpers/match-media.js'
-import { mockSvgGeometry } from './helpers/svg-geometry.js'
+import { installSvgGeometry, mockSvgGeometry } from './helpers/svg-geometry.js'
 
 // Only the slice of WaveSurfer that EnvelopePlugin's volume path reads. The polyline is never
 // built here (that needs 'decode' plus the SVG geometry jsdom lacks — see envelope-leaks.test.ts);
@@ -285,6 +285,48 @@ describe('EnvelopePlugin initialization and options', () => {
     window.dispatchEvent(new MouseEvent('pointerup', { clientX: 20, clientY: 20 }))
     expect(plugin.getPoints()[0].time).toBe(4)
     plugin.destroy()
+  })
+
+  // In a hidden container (an inactive tab, a closed dialog) the wrapper has no size when the audio is
+  // decoded. The SVG got an empty viewBox, which browsers don't draw, and kept it once the container was shown.
+  it('draws the envelope when the container is shown after the audio was decoded', () => {
+    const uninstallSvgGeometry = installSvgGeometry()
+    try {
+      const ws = createWaveSurfer(10)
+      const plugin = EnvelopePlugin.create({ points: [{ time: 2, volume: 0.2 }] })
+      plugin._init(ws as any)
+      ws.emit('decode', 10)
+      plugin.addPoint({ time: 8, volume: 0.9 })
+      // Still hidden
+      ws.emit('redraw')
+
+      const wrapper = ws.getWrapper()
+      Object.defineProperty(wrapper, 'clientWidth', { configurable: true, value: 600 })
+      Object.defineProperty(wrapper, 'clientHeight', { configurable: true, value: 100 })
+      ws.emit('redraw')
+
+      expect(wrapper.querySelectorAll('svg')).toHaveLength(1)
+      const svg = wrapper.querySelector('svg') as SVGSVGElement
+      expect(svg.getAttribute('viewBox')).toBe('0 0 600 100')
+      const { points } = svg.querySelector('polyline') as SVGPolylineElement
+      expect(Array.from(points, (point) => [Math.round(point.x), Math.round(point.y)])).toEqual([
+        [0, 100],
+        [120, 80],
+        [480, 10],
+        [600, 100],
+      ])
+      const circles = Array.from(svg.querySelectorAll('ellipse'), (circle) => [
+        Math.round(Number(circle.getAttribute('cx'))),
+        Math.round(Number(circle.getAttribute('cy'))),
+      ])
+      expect(circles).toEqual([
+        [120, 80],
+        [480, 10],
+      ])
+      plugin.destroy()
+    } finally {
+      uninstallSvgGeometry()
+    }
   })
 
   it('preserves the points and their handles when setPoints receives the live array', () => {
