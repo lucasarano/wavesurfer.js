@@ -466,6 +466,15 @@ describe('WaveSurfer public methods', () => {
     expect(getRenderer().exportImage).toHaveBeenCalled()
   })
 
+  test('exportImage can be called without the arguments that have defaults', async () => {
+    const ws = createWs()
+    const images: string[] = await ws.exportImage()
+    expect(images).toEqual([])
+    expect(getRenderer().exportImage).toHaveBeenLastCalledWith('image/png', 1, 'dataURL')
+    await ws.exportImage('image/jpeg', 0.75)
+    expect(getRenderer().exportImage).toHaveBeenLastCalledWith('image/jpeg', 0.75, 'dataURL')
+  })
+
   test('destroy cleans up renderer and stops the frame scheduler via scope disposal', () => {
     const ws = createWs()
     const scheduler = getFrameScheduler()

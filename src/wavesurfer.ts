@@ -1187,7 +1187,7 @@ class WaveSurfer extends EventEmitter<WaveSurferEvents> {
    * @param type The type of the exported image, can be `dataURL` (default) or `blob`.
    * @returns A promise that resolves with an array of data-URLs or blobs, one for each canvas element.
    */
-  public async exportImage(format: string, quality: number, type: 'dataURL'): Promise<string[]>
+  public async exportImage(format?: string, quality?: number, type?: 'dataURL'): Promise<string[]>
   public async exportImage(format: string, quality: number, type: 'blob'): Promise<Blob[]>
   public async exportImage(
     format = 'image/png',
