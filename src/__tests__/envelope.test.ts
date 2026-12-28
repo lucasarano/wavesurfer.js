@@ -137,6 +137,42 @@ describe('EnvelopePlugin volume interpolation', () => {
 
     expect(ws.setVolume).not.toHaveBeenCalledWith(NaN)
   })
+
+  // While the audio is paused no 'timeupdate' comes, so the volume at the cursor has to follow the points
+  it('updates the volume when the points change while paused', () => {
+    jest.useFakeTimers()
+    const ws = createWaveSurfer(10, 5)
+    const plugin = EnvelopePlugin.create({
+      points: [
+        { time: 0, volume: 1 },
+        { time: 10, volume: 1 },
+      ],
+    })
+    plugin._init(ws as any)
+    ws.emit('timeupdate', 5)
+    expect(plugin.getCurrentVolume()).toBe(1)
+
+    const emitted: number[] = []
+    plugin.on('volume-change', (volume) => emitted.push(volume))
+
+    plugin.setPoints([
+      { time: 0, volume: 0.2 },
+      { time: 10, volume: 0.6 },
+    ])
+    jest.advanceTimersByTime(200)
+    expect(plugin.getCurrentVolume()).toBe(0.4)
+    expect(ws.setVolume).toHaveBeenLastCalledWith(0.4)
+    // Not the volumes in between, while setPoints() removes and adds the points one by one
+    expect(emitted).toEqual([0.4])
+
+    plugin.removePoint(plugin.getPoints()[1])
+    jest.advanceTimersByTime(200)
+    expect(plugin.getCurrentVolume()).toBe(0.1)
+    expect(emitted).toEqual([0.4, 0.1])
+
+    plugin.destroy()
+    jest.useRealTimers()
+  })
 })
 
 describe('EnvelopePlugin initialization and options', () => {

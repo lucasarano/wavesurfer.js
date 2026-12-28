@@ -389,6 +389,8 @@ const EnvelopePlugin = definePlugin<EnvelopePluginOptions, EnvelopePluginEvents,
       clearEmitPointsTimeout?.()
       clearEmitPointsTimeout = ctx.scope.timeout(() => {
         ctx.emit('points-change', points)
+        // No 'timeupdate' comes while the audio is paused, so apply the volume of the new points here
+        onTimeUpdate(ctx.wavesurfer?.getCurrentTime() || 0)
       }, 200)
     }
 
