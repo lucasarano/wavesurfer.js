@@ -582,10 +582,12 @@ export class SegmentManager {
 
 // ---- DOM/zoom helpers shared by both windowed entry points ----
 
-/** Scroll position, in CSS pixels, of the nearest scrollable ancestor of `wrapper` (or window/document). */
+/** Scroll position, in CSS pixels, of the scroll container of `wrapper` (or window/document when it has no parent). */
 export function getScrollLeft(wrapper: HTMLElement | null | undefined): number {
   if (wrapper?.scrollLeft) return wrapper.scrollLeft
-  if (wrapper?.parentElement?.scrollLeft) return wrapper.parentElement.scrollLeft
+  // The parent of the wavesurfer wrapper is its scroll container. At the start of the waveform it
+  // reads 0, which is right: a page or another element scrolled sideways doesn't move the waveform.
+  if (wrapper?.parentElement) return wrapper.parentElement.scrollLeft
   if (typeof document !== 'undefined') {
     if (document.documentElement.scrollLeft) return document.documentElement.scrollLeft
     if (document.body.scrollLeft) return document.body.scrollLeft
@@ -594,16 +596,6 @@ export function getScrollLeft(wrapper: HTMLElement | null | undefined): number {
     if (window.scrollX) return window.scrollX
     if (window.pageXOffset) return window.pageXOffset
   }
-
-  let element = wrapper?.parentElement ?? null
-  while (element) {
-    const computedStyle = window.getComputedStyle(element)
-    if (computedStyle.overflowX === 'scroll' || computedStyle.overflowX === 'auto') {
-      if (element.scrollLeft > 0) return element.scrollLeft
-    }
-    element = element.parentElement
-  }
-
   return 0
 }
 

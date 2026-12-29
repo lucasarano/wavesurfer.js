@@ -613,6 +613,20 @@ describe('getScrollLeft / getViewportWidth', () => {
     expect(getScrollLeft(null)).toBe(0)
   })
 
+  it('getScrollLeft reads the scroll container of the waveform, also at its start on a page scrolled sideways', () => {
+    const scrollContainer = document.createElement('div')
+    const wrapper = document.createElement('div')
+    scrollContainer.appendChild(wrapper)
+    Object.defineProperty(document.documentElement, 'scrollLeft', { value: 300, configurable: true })
+    try {
+      expect(getScrollLeft(wrapper)).toBe(0)
+      Object.defineProperty(scrollContainer, 'scrollLeft', { value: 120, configurable: true })
+      expect(getScrollLeft(wrapper)).toBe(120)
+    } finally {
+      delete (document.documentElement as { scrollLeft?: number }).scrollLeft
+    }
+  })
+
   it('getViewportWidth uses the wrapper width when no narrower parent exists', () => {
     const wrapper = document.createElement('div')
     Object.defineProperty(wrapper, 'offsetWidth', { value: 640, configurable: true })
