@@ -305,6 +305,26 @@ describe('WaveSurfer public methods', () => {
     expect(ws.getDuration()).toBe(2)
   })
 
+  test('getState().duration keeps the duration of the peaks when the media reports an Infinity duration', async () => {
+    const media = createMedia()
+    Object.defineProperty(media, 'duration', { configurable: true, value: NaN })
+    const ws = WaveSurfer.create({ container: document.createElement('div'), media })
+    const { duration, progressPercent } = ws.getState()
+
+    await ws.load('/recording.webm', [[0.5, -0.5]], 10)
+    // A live stream, or a file without a duration in its header, has an Infinity duration once its metadata loads
+    Object.defineProperty(media, 'duration', { configurable: true, value: Infinity })
+    media.dispatchEvent(new Event('durationchange'))
+    media.dispatchEvent(new Event('loadedmetadata'))
+    ws.setTime(4)
+
+    expect(ws.getDuration()).toBe(10)
+    expect(duration.value).toBe(10)
+    expect(progressPercent.value).toBe(0.4)
+
+    ws.destroy()
+  })
+
   test('toggleInteraction sets option', () => {
     const ws = createWs()
     ws.toggleInteraction(false)

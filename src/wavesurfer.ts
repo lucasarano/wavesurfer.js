@@ -380,6 +380,14 @@ class WaveSurfer extends EventEmitter<WaveSurferEvents> {
       }),
     )
 
+    // A live stream, or a file without a duration in its header, reports an Infinity duration. getDuration()
+    // then falls back to the decoded audio, and the state must too. Runs after the Player's own listeners
+    const syncDuration = () => {
+      if (this.decodedData) this.wavesurferActions.setDuration(this.getDuration())
+    }
+    this.mediaEventScope.add(this.player.onMediaEvent('durationchange', syncDuration))
+    this.mediaEventScope.add(this.player.onMediaEvent('loadedmetadata', syncDuration))
+
     this.mediaEventScope.add(
       this.player.onMediaEvent('seeking', () => {
         this.emit('seeking', this.getCurrentTime())
