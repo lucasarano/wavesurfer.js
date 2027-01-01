@@ -31,6 +31,7 @@ function setupRenderer(
     optionsSampleRate?: number
     hasLabels?: boolean
     nullContext?: boolean
+    colorMap?: number[][]
   } = {},
 ) {
   const wrapper = document.createElement('div')
@@ -73,7 +74,7 @@ function setupRenderer(
       frequencyMin: 0,
       ...options.settings,
     }),
-    getColorMap: () => Array.from({ length: 256 }, () => [1, 0.5, 0.25, 0.8]),
+    getColorMap: () => options.colorMap ?? Array.from({ length: 256 }, () => [1, 0.5, 0.25, 0.8]),
     getFrequencyMax: () => frequencyMax,
     setFrequencyMax: (value) => {
       frequencyMax = value
@@ -347,6 +348,20 @@ describe('createSpectrogramCanvasRenderer', () => {
     } finally {
       env.restore()
       env.wrapper.remove()
+    }
+  })
+
+  it('fills the frequencies above the audio with the color of silence', () => {
+    // Silence (index 0) is black, every louder value is white
+    const colorMap = Array.from({ length: 256 }, (_, i) => (i === 0 ? [0, 0, 0, 1] : [1, 1, 1, 1]))
+    const env = setupRenderer({ bufferSampleRate: 8000, frequencyMax: 6000, colorMap })
+
+    try {
+      env.renderer.drawSpectrogram([[new Uint8Array(64), new Uint8Array(64)]])
+      expect(env.contexts[0].fillRect).toHaveBeenCalledWith(0, 0, 100, 50)
+      expect(env.contexts[0].fillStyle).toBe('rgba(0, 0, 0, 1)')
+    } finally {
+      env.restore()
     }
   })
 })

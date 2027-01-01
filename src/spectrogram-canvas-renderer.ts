@@ -228,7 +228,8 @@ export function createSpectrogramCanvasRenderer(deps: SpectrogramCanvasRendererD
     const freqMin = settings.frequencyMin
     const colorMap = deps.getColorMap()
     const shouldDrawBackground = freqMax > freqFrom
-    const bgColor = shouldDrawBackground ? colorMap[colorMap.length - 1] : null
+    // The audio has no sound above freqFrom, so that band gets the color of silence
+    const bgColor = shouldDrawBackground ? colorMap[0] : null
 
     const drawCanvas = (canvasIndex: number) => {
       if (canvasIndex < 0 || canvasIndex >= numCanvases) return
